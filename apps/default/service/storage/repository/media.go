@@ -158,22 +158,6 @@ func lockObject(tx *gorm.DB, ref ObjectRef) error {
 		objectLockNamespace, ref.Bucket+"/"+ref.Key).Error
 }
 
-// lockObjectGlobally locks the object and clears the RLS scope for the rest
-// of the transaction, so the reference count sees every tenant's rows.
-//
-// The release transaction is already opened as a match-all SystemPrincipal,
-// but frame binds the scope with session-level set_config when a connection
-// is acquired. Behind a transaction-mode pooler the server connection, and
-// so its session GUCs, may still carry another client's scope. Clearing the
-// GUCs with is_local=true makes the count global whatever connection the
-// transaction lands on, and the reset ends with the transaction.
-func lockObjectGlobally(tx *gorm.DB, ref ObjectRef) error {
-	if err := lockObject(tx, ref); err != nil {
-		return err
-	}
-	return tx.Exec("SELECT set_config('app.tenant_id', '', true), set_config('app.partition_id', '', true)").Error
-}
-
 func (mr *mediaRepository) CreateWithObjectLock(ctx context.Context, media *models.MediaMetadata, ref ObjectRef, ensureObject func(context.Context) error) error {
 	if media.GetVersion() > 0 {
 		return errors.New("entity version is more than 0, consider using Update instead of Create")
@@ -190,6 +174,9 @@ func (mr *mediaRepository) CreateWithObjectLock(ctx context.Context, media *mode
 }
 
 // releaseCtx elevates the release transaction to match-all visibility.
+// Frame binds that scope transaction-locally as the transaction's first
+// statement, so it holds on whatever pooled connection the transaction
+// lands on and ends with it.
 // Objects are shared by content across tenants and partitions, so the
 // caller's row-level scope would hide references held elsewhere and let a
 // delete remove an object other tenants still use. The row deleted in the
@@ -205,7 +192,7 @@ func releaseCtx(ctx context.Context) context.Context {
 
 func (mr *mediaRepository) ReleaseObject(ctx context.Context, ref ObjectRef, deleteID string, removeObject func(context.Context) error) error {
 	return mr.Pool().DB(releaseCtx(ctx), false).Transaction(func(tx *gorm.DB) error {
-		if err := lockObjectGlobally(tx, ref); err != nil {
+		if err := lockObject(tx, ref); err != nil {
 			return fmt.Errorf("lock object: %w", err)
 		}
 
