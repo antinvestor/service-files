@@ -12,7 +12,7 @@ require (
 	buf.build/gen/go/antinvestor/ocr/protocolbuffers/go v1.36.12-20261103174907-626906f91ed7.2
 	buf.build/gen/go/antinvestor/property/connectrpc/go/v2 v2.0.2-20260831163205-52530d1094cd.1
 	buf.build/gen/go/antinvestor/property/protocolbuffers/go v1.36.12-20260831163205-52530d1094cd.2
-	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2
+	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2
 	connectrpc.com/connect/v2 v2.0.2
 	github.com/antinvestor/common/v3 v3.0.1
 	github.com/aws/aws-sdk-go-v2 v1.49.0
