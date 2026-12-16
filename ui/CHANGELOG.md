@@ -1,3 +1,7 @@
+## 0.4.1
+
+- Keep the Flutter-upgraded `analysis_options.yaml` so publishing does not run from a dirty tree.
+
 ## 0.4.0
 
 - Move to connect 2 / protobuf 6 / `antinvestor_ui_core` 0.8.0.
