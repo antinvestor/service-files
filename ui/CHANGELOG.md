@@ -1,3 +1,7 @@
+## 0.4.0
+
+- Move to connect 2 / protobuf 6 / `antinvestor_ui_core` 0.8.0.
+
 ## 0.3.1
 
 - Release of the analytics spec work from 0.3.0 (no code changes).
