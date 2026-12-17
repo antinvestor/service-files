@@ -4,14 +4,14 @@ go 1.27.0
 
 require (
 	buf.build/gen/go/antinvestor/common/protocolbuffers/go v1.36.12-20261210190408-e1a7c9965ee3.2
-	buf.build/gen/go/antinvestor/files/connectrpc/go/v2 v2.1.0-20261209160704-357f7f20dc40.1
+	buf.build/gen/go/antinvestor/files/connectrpc/go/v2 v2.2.0-20261209160704-357f7f20dc40.1
 	buf.build/gen/go/antinvestor/files/protocolbuffers/go v1.36.12-20261209160704-357f7f20dc40.2
-	buf.build/gen/go/antinvestor/ocr/connectrpc/go/v2 v2.1.0-20261210210529-0a81a22110df.1
+	buf.build/gen/go/antinvestor/ocr/connectrpc/go/v2 v2.2.0-20261210210529-0a81a22110df.1
 	buf.build/gen/go/antinvestor/ocr/protocolbuffers/go v1.36.12-20261210210529-0a81a22110df.2
-	buf.build/gen/go/antinvestor/property/connectrpc/go/v2 v2.1.0-20261209155831-05cd8def1bcc.1
+	buf.build/gen/go/antinvestor/property/connectrpc/go/v2 v2.2.0-20261209155831-05cd8def1bcc.1
 	buf.build/gen/go/antinvestor/property/protocolbuffers/go v1.36.12-20261209155831-05cd8def1bcc.2
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2
-	connectrpc.com/connect/v2 v2.1.0
+	connectrpc.com/connect/v2 v2.2.0
 	github.com/antinvestor/common/v3 v3.2.0
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/credentials v1.21.11
@@ -80,13 +80,14 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sso v1.40.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.45.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.56.1 // indirect
-	github.com/aws/smithy-go v1.29.0 // indirect
+	github.com/aws/smithy-go v1.30.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/caarlos0/env/v11 v11.4.2 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
+	github.com/coder/websocket v1.8.15 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect
 	github.com/containerd/errdefs/pkg v0.3.0 // indirect
 	github.com/containerd/log v0.2.0 // indirect
@@ -117,7 +118,7 @@ require (
 	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
-	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/lmittmann/tint v1.2.1 // indirect
 	github.com/lufia/plan9stats v0.0.0-20260802145828-341c2f0c90b5 // indirect
 	github.com/magiconair/properties v1.19.0 // indirect
