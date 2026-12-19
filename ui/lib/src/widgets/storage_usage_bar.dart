@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A visual bar showing storage usage percentage with gradient fill and label.
 class StorageUsageBar extends StatelessWidget {

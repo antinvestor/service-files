@@ -1,5 +1,5 @@
 import 'package:antinvestor_ui_core/antinvestor_ui_core.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Metric names emitted by service-files' business instrumentation
 /// (`file_service_*` counters in apps/default/service/metrics/metrics.go).

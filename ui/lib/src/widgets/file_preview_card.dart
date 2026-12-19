@@ -1,5 +1,5 @@
 import 'package:antinvestor_api_files/antinvestor_api_files.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'media_state_badge.dart';
 import 'scan_status_badge.dart';

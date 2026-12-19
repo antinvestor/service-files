@@ -1,6 +1,6 @@
 import 'package:antinvestor_api_files/antinvestor_api_files.dart';
 import 'package:antinvestor_ui_core/widgets/status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Displays a colored badge for MediaState values.
 class MediaStateBadge extends StatelessWidget {

@@ -1,7 +1,7 @@
 import 'package:antinvestor_api_files/antinvestor_api_files.dart';
 import 'package:antinvestor_ui_core/widgets/error_helpers.dart';
 import 'package:antinvestor_ui_core/widgets/form_field_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -486,9 +486,8 @@ class _FileDetailScreenState extends ConsumerState<FileDetailScreen>
                 }
               } catch (e) {
                 if (mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(friendlyError(e))));
                 }
               }
             }
@@ -557,16 +556,14 @@ class _FileDetailScreenState extends ConsumerState<FileDetailScreen>
             .read(contentNotifierProvider.notifier)
             .deleteContent(media.mediaId);
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('File deleted')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('File deleted')));
           context.go('/files');
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(friendlyError(e))));
         }
       }
     }
@@ -583,15 +580,13 @@ class _FileDetailScreenState extends ConsumerState<FileDetailScreen>
       if (mounted) {
         setState(() => _isEditing = false);
         ref.invalidate(getContentProvider(widget.contentId));
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Metadata updated')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Metadata updated')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }
     }
   }
