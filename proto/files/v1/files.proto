@@ -683,9 +683,10 @@ message UploadMetadata {
   // This is a convenience for common use cases. For fine-grained
   // access control, use GrantAccess after upload.
   //
+  // Optional: without any, only the owner has access at first.
+  //
   // Format: same as AccessGrant.principal_id
   repeated string accessor_id = 15 [
-    (buf.validate.field).repeated.min_items = 1,
     (buf.validate.field).repeated.items = {
       string: {
         min_len: 3

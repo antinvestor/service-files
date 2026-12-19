@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	buf.build/gen/go/antinvestor/common/protocolbuffers/go v1.36.12-20261210190408-e1a7c9965ee3.2
 	buf.build/gen/go/antinvestor/files/connectrpc/go/v2 v2.2.0-20261209160704-357f7f20dc40.1
-	buf.build/gen/go/antinvestor/files/protocolbuffers/go v1.36.12-20261209160704-357f7f20dc40.2
+	buf.build/gen/go/antinvestor/files/protocolbuffers/go v1.36.12-20261219051418-52f41c96f0db.2
 	buf.build/gen/go/antinvestor/ocr/connectrpc/go/v2 v2.2.0-20261210210529-0a81a22110df.1
 	buf.build/gen/go/antinvestor/ocr/protocolbuffers/go v1.36.12-20261210210529-0a81a22110df.2
 	buf.build/gen/go/antinvestor/property/connectrpc/go/v2 v2.2.0-20261209155831-05cd8def1bcc.1
