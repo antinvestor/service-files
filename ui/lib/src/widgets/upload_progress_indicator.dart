@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Displays upload progress with filename, progress bar, and cancel button.
 class UploadProgressIndicator extends StatelessWidget {

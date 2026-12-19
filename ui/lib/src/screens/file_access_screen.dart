@@ -1,7 +1,7 @@
 import 'package:antinvestor_api_files/antinvestor_api_files.dart';
 import 'package:antinvestor_ui_core/widgets/error_helpers.dart';
 import 'package:antinvestor_ui_core/widgets/form_field_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/access_providers.dart';
@@ -267,15 +267,13 @@ class _FileAccessScreenState extends ConsumerState<FileAccessScreen> {
         _principalIdController.clear();
         setState(() => _showGrantForm = false);
         ref.invalidate(listAccessProvider(widget.contentId));
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Access granted')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Access granted')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }
     }
   }
@@ -312,15 +310,13 @@ class _FileAccessScreenState extends ConsumerState<FileAccessScreen> {
             );
         if (mounted) {
           ref.invalidate(listAccessProvider(widget.contentId));
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Access revoked')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Access revoked')));
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(friendlyError(e))));
         }
       }
     }

@@ -1,5 +1,5 @@
 import 'package:antinvestor_api_files/antinvestor_api_files.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Displays a timeline of content versions with version number, date, and restore button.
 class VersionHistoryTimeline extends StatelessWidget {
