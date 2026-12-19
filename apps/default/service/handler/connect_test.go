@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/pitabwire/frame/v3"
 	"github.com/pitabwire/frame/v3/frametests/definition"
+	connectInterceptors "github.com/pitabwire/frame/v3/security/interceptors/connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -41,8 +42,9 @@ func (suite *FileServerTestSuite) Test_FileServer_ConnectUploadOverDefaultReadLi
 		fileHandler.Service.Init(ctx, frame.WithRegisterPublisher(
 			cfg.QueueThumbnailsGenerateName, cfg.QueueThumbnailsGenerateURL))
 
+		// Requests are checked against the rules in the proto, as in cmd/main.go.
 		mux := http.NewServeMux()
-		Mount(mux, fileHandler)
+		Mount(mux, fileHandler, connectInterceptors.NewValidationInterceptor())
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			mux.ServeHTTP(w, r.WithContext(claimsCtx(r.Context(), userID)))
 		}))
