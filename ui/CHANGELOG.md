@@ -1,3 +1,17 @@
+## 0.5.0
+
+- **Breaking:** built on `material_ui`, `antinvestor_ui_core` 0.10.0 and
+  `go_router` 18, with every other dependency at its latest version. Apps must
+  import Material from `material_ui` too. Needs Flutter 3.47 or later.
+
+## 0.4.1
+
+- Keep the Flutter-upgraded `analysis_options.yaml` so publishing does not run from a dirty tree.
+
+## 0.4.0
+
+- Move to connect 2 / protobuf 6 / `antinvestor_ui_core` 0.8.0.
+
 ## 0.3.1
 
 - Release of the analytics spec work from 0.3.0 (no code changes).
