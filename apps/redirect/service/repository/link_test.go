@@ -66,7 +66,7 @@ func (s *LinkRepositoryTestSuite) newRepo(t *testing.T) (context.Context, reposi
 	dbPool := dbManager.GetPool(ctx, datastore.DefaultPoolName)
 	migrationPool := dbManager.GetPool(ctx, datastore.DefaultMigrationPoolName)
 	require.NotNil(t, migrationPool)
-	require.NoError(t, dbManager.Migrate(ctx, migrationPool, "../../migrations/0001", models.Link{}, models.Click{}))
+	require.NoError(t, dbManager.Migrate(ctx, migrationPool, "../../migrations/0001", models.Link{}, models.Click{}, models.MaintenanceCursor{}))
 
 	return ctx, repository.NewLinkRepository(dbPool)
 }

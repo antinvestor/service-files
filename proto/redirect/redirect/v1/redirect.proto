@@ -25,6 +25,9 @@ service RedirectService {
   rpc GetLinkStats(GetLinkStatsRequest) returns (GetLinkStatsResponse);
   // ListClicks returns detailed click events for a link.
   rpc ListClicks(ListClicksRequest) returns (stream ListClicksResponse);
+  // RunMaintenance runs one synchronous retention or rollup pass.
+  // Trustage calls this on its schedule; the process does not run a timer.
+  rpc RunMaintenance(RunMaintenanceRequest) returns (RunMaintenanceResponse);
 }
 
 // LinkState represents the lifecycle state of a link.
@@ -74,7 +77,7 @@ message Link {
   LinkState state = 14;
   // Denormalised total click count for fast reads.
   int64 click_count = 15;
-  // Unique visitor count (deduplicated by IP within 24h window).
+  // Unique visitor count (one per salted IP hash per link per 24h, bots excluded).
   int64 unique_click_count = 16;
 
   google.protobuf.Timestamp created_at = 17;
@@ -87,12 +90,14 @@ message Click {
   string link_id = 2;
   string affiliate_id = 3;
 
-  string ip_address = 4;
-  string user_agent = 5;
+  // Deprecated: always empty. Raw client IPs are not stored or returned.
+  string ip_address = 4 [deprecated = true];
+  // Deprecated: always empty. Raw user agents are not stored or returned.
+  string user_agent = 5 [deprecated = true];
   string referer = 6;
   string accept_language = 7;
 
-  // Derived fields (parsed from user_agent / IP).
+  // Coarse fields derived before the raw values are discarded.
   string country = 8;
   string city = 9;
   DeviceType device_type = 10;
@@ -103,6 +108,12 @@ message Click {
   string slug = 13;
 
   google.protobuf.Timestamp created_at = 14;
+
+  // Salted HMAC-SHA256 hex of the client IP. Empty when the IP was missing.
+  string ip_hash = 15;
+  // Salted HMAC-SHA256 hex of the user agent. Empty when the agent was missing.
+  string user_agent_hash = 16;
+  bool is_bot = 17;
 }
 
 // LinkStats provides aggregate statistics for a link.
@@ -200,4 +211,22 @@ message ListClicksRequest {
 message ListClicksResponse {
   repeated Click data = 1;
   string next_page_token = 2;
+}
+
+// MaintenanceJob selects one synchronous maintenance pass.
+enum MaintenanceJob {
+  MAINTENANCE_JOB_UNSPECIFIED = 0;
+  // Delete clicks and the pre-hash PII backup past their retention windows.
+  MAINTENANCE_JOB_RETENTION = 1;
+  // Recompute denormalised link click counters from stored clicks.
+  MAINTENANCE_JOB_ROLLUP = 2;
+}
+
+message RunMaintenanceRequest {
+  MaintenanceJob job = 1;
+}
+
+message RunMaintenanceResponse {
+  // Rows this pass changed (deleted clicks, purged backup rows, or reconciled links).
+  int64 rows_affected = 1;
 }

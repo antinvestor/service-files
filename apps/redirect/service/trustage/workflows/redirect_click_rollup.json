@@ -1,0 +1,88 @@
+{
+  "version": "1.2",
+  "name": "redirect_click_rollup",
+  "description": "Hourly: RunMaintenance(ROLLUP) recomputes denormalised link click counters from stored clicks.",
+  "input": {
+    "schedule_name": "redirect_click_rollup"
+  },
+  "config": {
+    "process_commands": [
+      "redirect.v1.RedirectService/RunMaintenance"
+    ],
+    "terminal_states": [
+      "stalled"
+    ],
+    "owner": "platform"
+  },
+  "schedules": [
+    {
+      "name": "redirect_click_rollup",
+      "cron_expr": "15 * * * *",
+      "timezone": "UTC",
+      "input_payload": {}
+    }
+  ],
+  "steps": [
+    {
+      "id": "run",
+      "type": "call",
+      "name": "RUN — one rollup pass",
+      "call": {
+        "action": "connect.call",
+        "input": {
+          "service": "redirect.v1.RedirectService",
+          "rpc": "RunMaintenance",
+          "request": {
+            "job": "MAINTENANCE_JOB_ROLLUP"
+          },
+          "endpoint": "${SERVICE_ENDPOINT}"
+        },
+        "output_var": "batch"
+      },
+      "retry": {
+        "max_attempts": 3,
+        "initial_interval": "30s",
+        "backoff_coefficient": 2.0,
+        "max_interval": "5m"
+      },
+      "on_success": [
+        {
+          "condition": "true",
+          "target": "end"
+        }
+      ],
+      "on_failure": "stalled"
+    },
+    {
+      "id": "stalled",
+      "type": "call",
+      "name": "STALLED — the next schedule tries again",
+      "call": {
+        "action": "log.entry",
+        "input": {
+          "level": "error",
+          "message": "redirect_click_rollup stalled after retries",
+          "data": {
+            "instance_id": "{{ metadata.instance_id }}"
+          }
+        }
+      },
+      "on_success": "end"
+    },
+    {
+      "id": "end",
+      "type": "call",
+      "name": "END",
+      "call": {
+        "action": "log.entry",
+        "input": {
+          "level": "info",
+          "message": "redirect_click_rollup done",
+          "data": {
+            "instance_id": "{{ metadata.instance_id }}"
+          }
+        }
+      }
+    }
+  ]
+}

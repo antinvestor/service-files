@@ -39,6 +39,9 @@ const (
 	RedirectServiceGetLinkStatsProcedure = "/redirect.v1.RedirectService/GetLinkStats"
 	// RedirectServiceListClicksProcedure is the procedure name of the RedirectService's ListClicks RPC.
 	RedirectServiceListClicksProcedure = "/redirect.v1.RedirectService/ListClicks"
+	// RedirectServiceRunMaintenanceProcedure is the procedure name of the RedirectService's
+	// RunMaintenance RPC.
+	RedirectServiceRunMaintenanceProcedure = "/redirect.v1.RedirectService/RunMaintenance"
 )
 
 var (
@@ -91,6 +94,13 @@ var (
 			Procedure:  RedirectServiceListClicksProcedure,
 		}
 	})
+	redirectServiceRunMaintenanceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_redirect_v1_redirect_proto.Services().ByName("RedirectService").Methods().ByName("RunMaintenance"),
+			Procedure:  RedirectServiceRunMaintenanceProcedure,
+		}
+	})
 )
 
 // RedirectServiceClient is a client for the redirect.v1.RedirectService service.
@@ -109,6 +119,9 @@ type RedirectServiceClient interface {
 	GetLinkStats(context.Context, *v1.GetLinkStatsRequest) (*v1.GetLinkStatsResponse, error)
 	// ListClicks returns detailed click events for a link.
 	ListClicks(context.Context, *v1.ListClicksRequest) (RedirectServiceListClicksClientStream, error)
+	// RunMaintenance runs one synchronous retention or rollup pass.
+	// Trustage calls this on its schedule; the process does not run a timer.
+	RunMaintenance(context.Context, *v1.RunMaintenanceRequest) (*v1.RunMaintenanceResponse, error)
 }
 
 // NewRedirectServiceClient constructs a client for the redirect.v1.RedirectService service.
@@ -175,6 +188,9 @@ type RedirectServiceHandler interface {
 	GetLinkStats(context.Context, *v1.GetLinkStatsRequest) (*v1.GetLinkStatsResponse, error)
 	// ListClicks returns detailed click events for a link.
 	ListClicks(context.Context, *v1.ListClicksRequest, RedirectServiceListClicksServerStream) error
+	// RunMaintenance runs one synchronous retention or rollup pass.
+	// Trustage calls this on its schedule; the process does not run a timer.
+	RunMaintenance(context.Context, *v1.RunMaintenanceRequest) (*v1.RunMaintenanceResponse, error)
 }
 
 // RegisterRedirectServiceHandler registers svc as the redirect.v1.RedirectService implementation on
@@ -189,6 +205,7 @@ func RegisterRedirectServiceHandler(server *connect.Server, svc RedirectServiceH
 		connect.Method{Spec: redirectServiceListLinksSpec(), Handler: adapter.listLinks},
 		connect.Method{Spec: redirectServiceGetLinkStatsSpec(), Handler: adapter.getLinkStats},
 		connect.Method{Spec: redirectServiceListClicksSpec(), Handler: adapter.listClicks},
+		connect.Method{Spec: redirectServiceRunMaintenanceSpec(), Handler: adapter.runMaintenance},
 	)
 }
 
@@ -255,6 +272,10 @@ func (UnimplementedRedirectServiceHandler) ListClicks(context.Context, *v1.ListC
 	return connect.NewError(connect.CodeUnimplemented, "redirect.v1.RedirectService.ListClicks is not implemented")
 }
 
+func (UnimplementedRedirectServiceHandler) RunMaintenance(context.Context, *v1.RunMaintenanceRequest) (*v1.RunMaintenanceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "redirect.v1.RedirectService.RunMaintenance is not implemented")
+}
+
 type redirectServiceClient struct {
 	client *connect.Client
 }
@@ -313,6 +334,14 @@ func (c *redirectServiceClient) ListClicks(ctx context.Context, req *v1.ListClic
 		return RedirectServiceListClicksClientStream{}, err
 	}
 	return RedirectServiceListClicksClientStream{stream: stream}, nil
+}
+
+func (c *redirectServiceClient) RunMaintenance(ctx context.Context, req *v1.RunMaintenanceRequest) (*v1.RunMaintenanceResponse, error) {
+	var res v1.RunMaintenanceResponse
+	if err := c.client.CallUnary(ctx, redirectServiceRunMaintenanceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 type redirectServiceHandler struct{ svc RedirectServiceHandler }
@@ -391,4 +420,16 @@ func (h redirectServiceHandler) listClicks(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	return h.svc.ListClicks(ctx, &req, RedirectServiceListClicksServerStream{stream: stream})
+}
+
+func (h redirectServiceHandler) runMaintenance(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunMaintenanceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RunMaintenance(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

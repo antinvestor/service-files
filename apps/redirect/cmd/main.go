@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/antinvestor/service-files/internal/apierror"
 
@@ -15,7 +16,11 @@ import (
 	"github.com/antinvestor/service-files/apps/redirect/service/business"
 	"github.com/antinvestor/service-files/apps/redirect/service/handler"
 	"github.com/antinvestor/service-files/apps/redirect/service/models"
+	"github.com/antinvestor/service-files/apps/redirect/service/queue"
+	"github.com/antinvestor/service-files/apps/redirect/service/repository"
+	"github.com/antinvestor/service-files/apps/redirect/service/trustage"
 	"github.com/pitabwire/frame/v3"
+	frameclient "github.com/pitabwire/frame/v3/client"
 	fconfig "github.com/pitabwire/frame/v3/config"
 	"github.com/pitabwire/frame/v3/datastore"
 	connectinterceptors "github.com/pitabwire/frame/v3/security/interceptors/connect"
@@ -39,26 +44,36 @@ func main() {
 	)
 
 	log := util.Log(ctx)
-
 	dbManager := svc.DatastoreManager()
-
 	dbPool := dbManager.GetPool(ctx, datastore.DefaultPoolName)
 	if dbPool == nil {
 		log.Fatal("database pool is nil")
 		return
 	}
 
-	// Setup plan: migrate (+ permissions). Fast runtime without PreStart POSTs.
-	svc.Setup().RegisterFunc(setup.NameMigrate, func(ctx context.Context) error {
-		migrationPool := dbManager.GetPool(ctx, datastore.DefaultMigrationPoolName)
+	// Setup plan: migrate (including the hash of legacy raw IP / user agent)
+	// and Trustage schedules. The migration Job must list both steps
+	// (`setup migrate workflows`) so the schedules are registered.
+	svc.Setup().RegisterFunc(setup.NameMigrate, func(setupCtx context.Context) error {
+		migrationPool := dbManager.GetPool(setupCtx, datastore.DefaultMigrationPoolName)
 		if migrationPool == nil {
 			migrationPool = dbPool
 		}
-		return dbManager.Migrate(ctx, migrationPool, cfg.GetDatabaseMigrationPath(),
-			models.Link{}, models.Click{})
+		if migrateErr := dbManager.Migrate(setupCtx, migrationPool, cfg.GetDatabaseMigrationPath(),
+			models.Link{}, models.Click{}, models.MaintenanceCursor{}); migrateErr != nil {
+			return migrateErr
+		}
+		hashed, hashErr := repository.NewClickRepository(migrationPool).HashLegacyPII(setupCtx, cfg.ClickHashSalt)
+		if hashErr != nil {
+			return hashErr
+		}
+		util.Log(setupCtx).Info("legacy click pii hashed", "rows", hashed)
+		return nil
+	})
+	svc.Setup().RegisterFunc(trustage.StepName, func(setupCtx context.Context) error {
+		return trustage.SyncWorkflows(setupCtx, &cfg, "service-redirect", cfg.IsRunSecurely())
 	})
 
-	// Setup Job exits before redirect handlers / analytics wiring.
 	redirectSD := redirectpb.File_redirect_v1_redirect_proto.Services().ByName("RedirectService")
 	if frame.ShouldRunSetup(&cfg) {
 		svc.Init(ctx, frame.WithPermissionRegistration(redirectSD))
@@ -66,6 +81,11 @@ func main() {
 			log.WithError(setupErr).Fatal("setup plan failed")
 		}
 		log.Info("setup plan complete — exiting")
+		return
+	}
+
+	if err = cfg.ValidateRuntime(); err != nil {
+		log.WithError(err).Fatal("redirect runtime configuration is not safe")
 		return
 	}
 
@@ -80,34 +100,48 @@ func main() {
 		log.WithError(err).Fatal("could not create link business")
 		return
 	}
+	clickOpts := business.ClickOptions{
+		Retention:       cfg.ClickRetention,
+		BackupRetention: cfg.ClickPIIBackupRetention,
+	}
+	clickBiz, err := business.NewClickBusiness(dbPool, clickOpts)
+	if err != nil {
+		log.WithError(err).Fatal("could not create click business")
+		return
+	}
 
-	// Analytics client — batches click + liveness events to OpenObserve.
-	// Nil-safe: a blank ANALYTICS_BASE_URL keeps the handler silent in
-	// local dev without branches in the handler code path.
+	// Outbound clients: one timeout per peer class, set at construction.
+	analyticsHTTP := frameclient.NewHTTPClient(context.Background(), frameclient.WithHTTPTimeout(10*time.Second))
+	probeHTTP := frameclient.NewHTTPClient(context.Background(), frameclient.WithHTTPTimeout(10*time.Second))
+	webhookHTTP := frameclient.NewHTTPClient(context.Background(), frameclient.WithHTTPTimeout(10*time.Second))
+
 	analyticsClient := analytics.New(analytics.Config{
 		BaseURL:  cfg.AnalyticsBaseURL,
 		Org:      cfg.AnalyticsOrg,
 		Username: cfg.AnalyticsUsername,
 		Password: cfg.AnalyticsPassword,
-	})
-	if analyticsClient != nil {
-		svc.AddCleanupMethod(func(cleanupCtx context.Context) {
-			_ = analyticsClient.Close(cleanupCtx)
-		})
+	}, analyticsHTTP)
+
+	redirectHandler := handler.NewRedirectHandler(
+		linkBiz, rawCache, svc.QueueManager(), cfg.QueueClicksName, cfg.ClickHashSalt, cfg.JobsBaseURL,
+	)
+
+	clickWorker := &queue.ClickWorker{
+		Clicks:     clickBiz,
+		Analytics:  analyticsClient,
+		Publisher:  svc.QueueManager(),
+		ProbeQueue: cfg.QueueProbesName,
+	}
+	probeWorker := &queue.ProbeWorker{
+		Links:           repository.NewLinkRepository(dbPool),
+		HTTPClient:      probeHTTP,
+		WebhookClient:   webhookHTTP,
+		ExpiredWebhooks: cfg.LinkExpiredWebhooks,
+		Cache:           rawCache,
+		Analytics:       analyticsClient,
 	}
 
-	// Fast redirect handler with batched async click recording via Frame cache.
-	// This is the PUBLIC path — no authentication required. HTTP client comes
-	// from Frame's manager so destination probes and link-expired webhooks
-	// share pooled connections + OTel instrumentation instead of allocating
-	// a fresh *http.Client on every call.
-	httpClient := svc.HTTPClientManager().Client(ctx)
-	redirectHandler := handler.NewRedirectHandler(linkBiz, rawCache, dbPool, analyticsClient, httpClient, cfg.JobsBaseURL, cfg.LinkExpiredWebhooks)
-	redirectHandler.Start(ctx)
-
-	// Connect RPC handler for link management — AUTHENTICATED via OIDC interceptors.
 	sm := svc.SecurityManager()
-
 	defaultInterceptorList, err := connectinterceptors.DefaultList(ctx, sm.GetAuthenticator(ctx), apierror.ServerInterceptor())
 	if err != nil {
 		log.WithError(err).Fatal("could not create default interceptors")
@@ -115,33 +149,28 @@ func main() {
 	}
 
 	implementation := &handler.RedirectServer{
-		DBPool:     dbPool,
-		RedirectHd: redirectHandler,
+		DBPool:       dbPool,
+		RedirectHd:   redirectHandler,
+		ClickOptions: clickOpts,
 	}
 
 	server := connect.NewServer(defaultInterceptorList...)
 	redirectv1connect.RegisterRedirectServiceHandler(server, implementation)
 
-	// Build the HTTP mux.
 	mux := http.NewServeMux()
-
-	// Redirect route is public — seamless, open, no auth.
 	mux.Handle("/r/", redirectHandler)
-
-	// Connect RPC management API — protected by OIDC auth interceptors.
 	connecthttp.Mount(mux, server)
 
-	// Runtime: HTTP only — permission manifests publish on the setup Job path.
-	svc.Init(ctx, frame.WithHTTPHandler(mux))
+	svc.Init(ctx,
+		frame.WithHTTPHandler(mux),
+		frame.WithRegisterPublisher(cfg.QueueClicksName, cfg.QueueClicksURL),
+		frame.WithRegisterSubscriber(cfg.QueueClicksName, cfg.QueueClicksURL, clickWorker),
+		frame.WithRegisterPublisher(cfg.QueueProbesName, cfg.QueueProbesURL),
+		frame.WithRegisterSubscriber(cfg.QueueProbesName, cfg.QueueProbesURL, probeWorker),
+	)
 
 	log.Info("redirect service starting")
-
-	err = svc.Run(ctx, "")
-
-	// Graceful shutdown: drain click workers after the HTTP server stops.
-	redirectHandler.Stop()
-
-	if err != nil {
+	if err = svc.Run(ctx, ""); err != nil {
 		log.WithError(err).Fatal("could not run server")
 	}
 }
