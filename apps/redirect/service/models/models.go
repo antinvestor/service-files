@@ -66,7 +66,9 @@ type Link struct {
 	Slug           string `gorm:"column:slug;type:varchar(50);uniqueIndex;not null"`
 	DestinationURL string `gorm:"column:destination_url;type:text;not null"`
 	Title          string `gorm:"column:title;type:varchar(500)"`
-	AffiliateID    string `gorm:"column:affiliate_id;type:varchar(50);index"`
+	// AffiliateID is an opaque owner reference. stawi-jobs stores canonical
+	// job ids here ("canonical_job_<id>"). This service does not interpret it.
+	AffiliateID string `gorm:"column:affiliate_id;type:varchar(50);index"`
 
 	// UTM-style campaign tracking.
 	Campaign string `gorm:"column:campaign;type:varchar(250);index"`
@@ -92,6 +94,7 @@ type Link struct {
 	LastCheckedAt            time.Time `gorm:"column:last_checked_at"`
 	LastCheckStatus          int       `gorm:"column:last_check_status;default:0"`
 	ConsecutiveCheckFailures int       `gorm:"column:consecutive_check_failures;default:0"`
+	LastProbeKey             string    `gorm:"column:last_probe_key;type:varchar(80)"`
 }
 
 func (Link) TableName() string { return "links" }
@@ -109,7 +112,9 @@ func (l *Link) IsActive() bool {
 	return true
 }
 
-// Click records a single redirect event with telemetry data.
+// Click records a single redirect event. IP and user agent are stored only
+// as salted hashes. Coarse fields (country, device class, bot) are derived
+// before the raw values are discarded.
 type Click struct {
 	data.BaseModel `gorm:"embedded"`
 
@@ -117,17 +122,38 @@ type Click struct {
 	AffiliateID string `gorm:"column:affiliate_id;type:varchar(50);index"`
 	Slug        string `gorm:"column:slug;type:varchar(50);index"`
 
-	IPAddress      string `gorm:"column:ip_address;type:varchar(45)"`
-	UserAgent      string `gorm:"column:user_agent;type:text"`
+	// IdempotencyKey makes a redelivered queue message a no-op.
+	IdempotencyKey string `gorm:"column:idempotency_key;type:varchar(80)"`
+
+	// LegacyIPAddress and LegacyUserAgent remain so the hash migration can
+	// read historical values and so older schemas still match the model.
+	// Record leaves them empty. The setup step blanks them after hashing.
+	LegacyIPAddress string `gorm:"column:ip_address;type:varchar(45)"`
+	LegacyUserAgent string `gorm:"column:user_agent;type:text"`
+
+	IPHash        string `gorm:"column:ip_hash;type:varchar(64);index"`
+	UserAgentHash string `gorm:"column:user_agent_hash;type:varchar(64)"`
+
 	Referer        string `gorm:"column:referer;type:text"`
 	AcceptLanguage string `gorm:"column:accept_language;type:varchar(250)"`
 
-	// Derived fields.
 	Country    string     `gorm:"column:country;type:varchar(10)"`
 	City       string     `gorm:"column:city;type:varchar(100)"`
 	DeviceType DeviceType `gorm:"column:device_type;type:smallint"`
 	Browser    string     `gorm:"column:browser;type:varchar(100)"`
 	OS         string     `gorm:"column:os;type:varchar(100)"`
+	IsBot      bool       `gorm:"column:is_bot;default:false"`
 }
+
+// MaintenanceCursor remembers how far a rollup pass walked, so the next
+// Trustage fire continues without a lock.
+type MaintenanceCursor struct {
+	data.BaseModel `gorm:"embedded"`
+
+	Name     string `gorm:"column:name;type:varchar(80);uniqueIndex"`
+	Position string `gorm:"column:position;type:varchar(50)"`
+}
+
+func (MaintenanceCursor) TableName() string { return "maintenance_cursors" }
 
 func (Click) TableName() string { return "clicks" }

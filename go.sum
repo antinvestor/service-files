@@ -76,6 +76,8 @@ github.com/alecthomas/repr v0.5.4 h1:OVP7JEcuzU9CCDsT6STCr3rg17oQfWILtPWd2EG0uN4
 github.com/alecthomas/repr v0.5.4/go.mod h1:Fr0507jx4eOXV7AlPV6AVZLYrLIuIeSOWtW57eE/O/4=
 github.com/antinvestor/common/v3 v3.0.2 h1:8iUxgjReK+oyx7NFC8wJRAPzyO0tDwJVF0Azd17yy54=
 github.com/antinvestor/common/v3 v3.0.2/go.mod h1:YmeYmQGJET2/eKVR57jCHyRRKXy4GdiiHu7XC3tlPJ8=
+github.com/antinvestor/service-trustage v0.6.9 h1:MWtV2E0VdbvpeXs8IuTLGH/9cadoWFwZd3GCGfS7wdc=
+github.com/antinvestor/service-trustage v0.6.9/go.mod h1:PLqEUp2eGNdhU9YjWx37T4l9EEBYviHD6UHx6h9Ed6c=
 github.com/antithesishq/antithesis-sdk-go v0.9.0-default-no-op h1:TfLnk/It42eZEgaWL/e+xBKBAhX9ru4mRn2+0Xeukmc=
 github.com/antithesishq/antithesis-sdk-go v0.9.0-default-no-op/go.mod h1:FQyySiasQQM8735Ddel3MRojmy4dA1IqCeyJ5jmPMbI=
 github.com/antlr4-go/antlr/v4 v4.13.1 h1:SqQKkuVZ+zWkMMNkjy5FZe5mr5WURWnlpmOuzYWrPrQ=

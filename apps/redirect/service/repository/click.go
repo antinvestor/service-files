@@ -28,9 +28,17 @@ type ClickRepository interface {
 	ListByAffiliateID(ctx context.Context, affiliateID string, startTime time.Time, endTime time.Time, limit int, offset int) ([]models.Click, error)
 	CountByLinkID(ctx context.Context, linkID string, startTime time.Time, endTime time.Time) (int64, error)
 	CountUniqueByLinkID(ctx context.Context, linkID string, startTime time.Time, endTime time.Time) (int64, error)
-	ExistsRecentByIP(ctx context.Context, linkID string, ip string, within time.Duration) (bool, error)
+	ExistsRecentByIPHash(ctx context.Context, linkID string, ipHash string, within time.Duration) (bool, error)
 	AggregateByField(ctx context.Context, linkID string, field string, startTime time.Time, endTime time.Time) (map[string]int64, error)
 	AggregateByDay(ctx context.Context, linkID string, startTime time.Time, endTime time.Time) (map[string]int64, error)
+	// Record inserts the click and increments the link counters in one
+	// transaction. A duplicate idempotency key is success and does not
+	// increment again.
+	Record(ctx context.Context, click *models.Click) error
+	PurgeOlderThan(ctx context.Context, before time.Time, batch int) (int64, error)
+	PurgePIIBackup(ctx context.Context, before time.Time, batch int) (int64, error)
+	HashLegacyPII(ctx context.Context, salt string) (int, error)
+	ReplayUnique(ctx context.Context, linkID string) (int64, error)
 }
 
 type clickRepository struct {
@@ -89,23 +97,26 @@ func (repo *clickRepository) CountUniqueByLinkID(ctx context.Context, linkID str
 	var count int64
 	db := repo.Pool().DB(ctx, true).Model(&models.Click{}).Where("link_id = ?", linkID)
 	db = applyTimeRange(db, startTime, endTime)
-	err := db.Distinct("ip_address").Count(&count).Error
+	err := db.Where("ip_hash <> '' AND is_bot = ?", false).Distinct("ip_hash").Count(&count).Error
 	if err != nil {
 		return 0, fmt.Errorf("count unique clicks by link: %w", err)
 	}
 	return count, nil
 }
 
-func (repo *clickRepository) ExistsRecentByIP(ctx context.Context, linkID string, ip string, within time.Duration) (bool, error) {
+func (repo *clickRepository) ExistsRecentByIPHash(ctx context.Context, linkID string, ipHash string, within time.Duration) (bool, error) {
+	if ipHash == "" {
+		return false, nil
+	}
 	cutoff := time.Now().Add(-within)
 	var id string
-	err := repo.Pool().DB(ctx, true).Model(&models.Click{}).
+	err := repo.Pool().DB(ctx, false).Model(&models.Click{}).
 		Select("id").
-		Where("link_id = ? AND ip_address = ? AND created_at > ?", linkID, ip, cutoff).
+		Where("link_id = ? AND ip_hash = ? AND created_at > ?", linkID, ipHash, cutoff).
 		Limit(1).
 		Pluck("id", &id).Error
 	if err != nil {
-		return false, fmt.Errorf("check recent click by IP: %w", err)
+		return false, fmt.Errorf("check recent click by ip hash: %w", err)
 	}
 	return id != "", nil
 }

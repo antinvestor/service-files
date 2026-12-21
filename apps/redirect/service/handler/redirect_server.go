@@ -18,8 +18,9 @@ import (
 
 // RedirectServer implements the Connect RPC RedirectService handler.
 type RedirectServer struct {
-	DBPool     pool.Pool
-	RedirectHd *RedirectHandler
+	DBPool       pool.Pool
+	RedirectHd   *RedirectHandler
+	ClickOptions business.ClickOptions
 
 	redirectv1connect.UnimplementedRedirectServiceHandler
 }
@@ -29,7 +30,7 @@ func (s *RedirectServer) newLinkBusiness() (business.LinkBusiness, error) {
 }
 
 func (s *RedirectServer) newClickBusiness() (business.ClickBusiness, error) {
-	return business.NewClickBusiness(s.DBPool)
+	return business.NewClickBusiness(s.DBPool, s.ClickOptions)
 }
 
 func (s *RedirectServer) CreateLink(ctx context.Context, req *redirectv1.CreateLinkRequest) (*redirectv1.CreateLinkResponse, error) {
@@ -221,6 +222,29 @@ func (s *RedirectServer) ListClicks(ctx context.Context, req *redirectv1.ListCli
 	return nil
 }
 
+func (s *RedirectServer) RunMaintenance(ctx context.Context, req *redirectv1.RunMaintenanceRequest) (*redirectv1.RunMaintenanceResponse, error) {
+	clickBiz, err := s.newClickBusiness()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("run maintenance: %w", err).Error())
+	}
+	switch req.GetJob() {
+	case redirectv1.MaintenanceJob_MAINTENANCE_JOB_RETENTION:
+		n, runErr := clickBiz.RunRetention(ctx)
+		if runErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("run retention: %w", runErr).Error())
+		}
+		return &redirectv1.RunMaintenanceResponse{RowsAffected: n}, nil
+	case redirectv1.MaintenanceJob_MAINTENANCE_JOB_ROLLUP:
+		n, runErr := clickBiz.RunRollup(ctx)
+		if runErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("run rollup: %w", runErr).Error())
+		}
+		return &redirectv1.RunMaintenanceResponse{RowsAffected: int64(n)}, nil
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("run maintenance: job is required").Error())
+	}
+}
+
 // --- Model ↔ Proto conversion ---
 
 func linkToProto(l *models.Link) *redirectv1.Link {
@@ -280,8 +304,6 @@ func clickToProto(c *models.Click) *redirectv1.Click {
 		LinkId:         c.LinkID,
 		AffiliateId:    c.AffiliateID,
 		Slug:           c.Slug,
-		IpAddress:      c.IPAddress,
-		UserAgent:      c.UserAgent,
 		Referer:        c.Referer,
 		AcceptLanguage: c.AcceptLanguage,
 		Country:        c.Country,
@@ -290,5 +312,8 @@ func clickToProto(c *models.Click) *redirectv1.Click {
 		Browser:        c.Browser,
 		Os:             c.OS,
 		CreatedAt:      timestamppb.New(c.CreatedAt),
+		IpHash:         c.IPHash,
+		UserAgentHash:  c.UserAgentHash,
+		IsBot:          c.IsBot,
 	}
 }

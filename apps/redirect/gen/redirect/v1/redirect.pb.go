@@ -136,6 +136,58 @@ func (DeviceType) EnumDescriptor() ([]byte, []int) {
 	return file_redirect_v1_redirect_proto_rawDescGZIP(), []int{1}
 }
 
+// MaintenanceJob selects one synchronous maintenance pass.
+type MaintenanceJob int32
+
+const (
+	MaintenanceJob_MAINTENANCE_JOB_UNSPECIFIED MaintenanceJob = 0
+	// Delete clicks and the pre-hash PII backup past their retention windows.
+	MaintenanceJob_MAINTENANCE_JOB_RETENTION MaintenanceJob = 1
+	// Recompute denormalised link click counters from stored clicks.
+	MaintenanceJob_MAINTENANCE_JOB_ROLLUP MaintenanceJob = 2
+)
+
+// Enum value maps for MaintenanceJob.
+var (
+	MaintenanceJob_name = map[int32]string{
+		0: "MAINTENANCE_JOB_UNSPECIFIED",
+		1: "MAINTENANCE_JOB_RETENTION",
+		2: "MAINTENANCE_JOB_ROLLUP",
+	}
+	MaintenanceJob_value = map[string]int32{
+		"MAINTENANCE_JOB_UNSPECIFIED": 0,
+		"MAINTENANCE_JOB_RETENTION":   1,
+		"MAINTENANCE_JOB_ROLLUP":      2,
+	}
+)
+
+func (x MaintenanceJob) Enum() *MaintenanceJob {
+	p := new(MaintenanceJob)
+	*p = x
+	return p
+}
+
+func (x MaintenanceJob) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MaintenanceJob) Descriptor() protoreflect.EnumDescriptor {
+	return file_redirect_v1_redirect_proto_enumTypes[2].Descriptor()
+}
+
+func (MaintenanceJob) Type() protoreflect.EnumType {
+	return &file_redirect_v1_redirect_proto_enumTypes[2]
+}
+
+func (x MaintenanceJob) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MaintenanceJob.Descriptor instead.
+func (MaintenanceJob) EnumDescriptor() ([]byte, []int) {
+	return file_redirect_v1_redirect_proto_rawDescGZIP(), []int{2}
+}
+
 // Link represents a redirect link with affiliate tracking metadata.
 type Link struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -163,7 +215,7 @@ type Link struct {
 	State     LinkState              `protobuf:"varint,14,opt,name=state,proto3,enum=redirect.v1.LinkState" json:"state,omitempty"`
 	// Denormalised total click count for fast reads.
 	ClickCount int64 `protobuf:"varint,15,opt,name=click_count,json=clickCount,proto3" json:"click_count,omitempty"`
-	// Unique visitor count (deduplicated by IP within 24h window).
+	// Unique visitor count (one per salted IP hash per link per 24h, bots excluded).
 	UniqueClickCount int64                  `protobuf:"varint,16,opt,name=unique_click_count,json=uniqueClickCount,proto3" json:"unique_click_count,omitempty"`
 	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	ModifiedAt       *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
@@ -329,23 +381,34 @@ func (x *Link) GetModifiedAt() *timestamppb.Timestamp {
 
 // Click records a single redirect event with telemetry.
 type Click struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	LinkId         string                 `protobuf:"bytes,2,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
-	AffiliateId    string                 `protobuf:"bytes,3,opt,name=affiliate_id,json=affiliateId,proto3" json:"affiliate_id,omitempty"`
-	IpAddress      string                 `protobuf:"bytes,4,opt,name=ip_address,json=ipAddress,proto3" json:"ip_address,omitempty"`
-	UserAgent      string                 `protobuf:"bytes,5,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
-	Referer        string                 `protobuf:"bytes,6,opt,name=referer,proto3" json:"referer,omitempty"`
-	AcceptLanguage string                 `protobuf:"bytes,7,opt,name=accept_language,json=acceptLanguage,proto3" json:"accept_language,omitempty"`
-	// Derived fields (parsed from user_agent / IP).
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	LinkId      string                 `protobuf:"bytes,2,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	AffiliateId string                 `protobuf:"bytes,3,opt,name=affiliate_id,json=affiliateId,proto3" json:"affiliate_id,omitempty"`
+	// Deprecated: always empty. Raw client IPs are not stored or returned.
+	//
+	// Deprecated: Marked as deprecated in redirect/v1/redirect.proto.
+	IpAddress string `protobuf:"bytes,4,opt,name=ip_address,json=ipAddress,proto3" json:"ip_address,omitempty"`
+	// Deprecated: always empty. Raw user agents are not stored or returned.
+	//
+	// Deprecated: Marked as deprecated in redirect/v1/redirect.proto.
+	UserAgent      string `protobuf:"bytes,5,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
+	Referer        string `protobuf:"bytes,6,opt,name=referer,proto3" json:"referer,omitempty"`
+	AcceptLanguage string `protobuf:"bytes,7,opt,name=accept_language,json=acceptLanguage,proto3" json:"accept_language,omitempty"`
+	// Coarse fields derived before the raw values are discarded.
 	Country    string     `protobuf:"bytes,8,opt,name=country,proto3" json:"country,omitempty"`
 	City       string     `protobuf:"bytes,9,opt,name=city,proto3" json:"city,omitempty"`
 	DeviceType DeviceType `protobuf:"varint,10,opt,name=device_type,json=deviceType,proto3,enum=redirect.v1.DeviceType" json:"device_type,omitempty"`
 	Browser    string     `protobuf:"bytes,11,opt,name=browser,proto3" json:"browser,omitempty"`
 	Os         string     `protobuf:"bytes,12,opt,name=os,proto3" json:"os,omitempty"`
 	// The slug that was accessed.
-	Slug          string                 `protobuf:"bytes,13,opt,name=slug,proto3" json:"slug,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Slug      string                 `protobuf:"bytes,13,opt,name=slug,proto3" json:"slug,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Salted HMAC-SHA256 hex of the client IP. Empty when the IP was missing.
+	IpHash string `protobuf:"bytes,15,opt,name=ip_hash,json=ipHash,proto3" json:"ip_hash,omitempty"`
+	// Salted HMAC-SHA256 hex of the user agent. Empty when the agent was missing.
+	UserAgentHash string `protobuf:"bytes,16,opt,name=user_agent_hash,json=userAgentHash,proto3" json:"user_agent_hash,omitempty"`
+	IsBot         bool   `protobuf:"varint,17,opt,name=is_bot,json=isBot,proto3" json:"is_bot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -401,6 +464,7 @@ func (x *Click) GetAffiliateId() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in redirect/v1/redirect.proto.
 func (x *Click) GetIpAddress() string {
 	if x != nil {
 		return x.IpAddress
@@ -408,6 +472,7 @@ func (x *Click) GetIpAddress() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in redirect/v1/redirect.proto.
 func (x *Click) GetUserAgent() string {
 	if x != nil {
 		return x.UserAgent
@@ -476,6 +541,27 @@ func (x *Click) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *Click) GetIpHash() string {
+	if x != nil {
+		return x.IpHash
+	}
+	return ""
+}
+
+func (x *Click) GetUserAgentHash() string {
+	if x != nil {
+		return x.UserAgentHash
+	}
+	return ""
+}
+
+func (x *Click) GetIsBot() bool {
+	if x != nil {
+		return x.IsBot
+	}
+	return false
 }
 
 // LinkStats provides aggregate statistics for a link.
@@ -1410,6 +1496,95 @@ func (x *ListClicksResponse) GetNextPageToken() string {
 	return ""
 }
 
+type RunMaintenanceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           MaintenanceJob         `protobuf:"varint,1,opt,name=job,proto3,enum=redirect.v1.MaintenanceJob" json:"job,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunMaintenanceRequest) Reset() {
+	*x = RunMaintenanceRequest{}
+	mi := &file_redirect_v1_redirect_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunMaintenanceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunMaintenanceRequest) ProtoMessage() {}
+
+func (x *RunMaintenanceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_redirect_v1_redirect_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunMaintenanceRequest.ProtoReflect.Descriptor instead.
+func (*RunMaintenanceRequest) Descriptor() ([]byte, []int) {
+	return file_redirect_v1_redirect_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RunMaintenanceRequest) GetJob() MaintenanceJob {
+	if x != nil {
+		return x.Job
+	}
+	return MaintenanceJob_MAINTENANCE_JOB_UNSPECIFIED
+}
+
+type RunMaintenanceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Rows this pass changed (deleted clicks, purged backup rows, or reconciled links).
+	RowsAffected  int64 `protobuf:"varint,1,opt,name=rows_affected,json=rowsAffected,proto3" json:"rows_affected,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunMaintenanceResponse) Reset() {
+	*x = RunMaintenanceResponse{}
+	mi := &file_redirect_v1_redirect_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunMaintenanceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunMaintenanceResponse) ProtoMessage() {}
+
+func (x *RunMaintenanceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_redirect_v1_redirect_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunMaintenanceResponse.ProtoReflect.Descriptor instead.
+func (*RunMaintenanceResponse) Descriptor() ([]byte, []int) {
+	return file_redirect_v1_redirect_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *RunMaintenanceResponse) GetRowsAffected() int64 {
+	if x != nil {
+		return x.RowsAffected
+	}
+	return 0
+}
+
 var File_redirect_v1_redirect_proto protoreflect.FileDescriptor
 
 const file_redirect_v1_redirect_proto_rawDesc = "" +
@@ -1439,15 +1614,15 @@ const file_redirect_v1_redirect_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\vmodified_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"modifiedAt\"\xb5\x03\n" +
+	"modifiedAt\"\x95\x04\n" +
 	"\x05Click\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\alink_id\x18\x02 \x01(\tR\x06linkId\x12!\n" +
-	"\faffiliate_id\x18\x03 \x01(\tR\vaffiliateId\x12\x1d\n" +
+	"\faffiliate_id\x18\x03 \x01(\tR\vaffiliateId\x12!\n" +
 	"\n" +
-	"ip_address\x18\x04 \x01(\tR\tipAddress\x12\x1d\n" +
+	"ip_address\x18\x04 \x01(\tB\x02\x18\x01R\tipAddress\x12!\n" +
 	"\n" +
-	"user_agent\x18\x05 \x01(\tR\tuserAgent\x12\x18\n" +
+	"user_agent\x18\x05 \x01(\tB\x02\x18\x01R\tuserAgent\x12\x18\n" +
 	"\areferer\x18\x06 \x01(\tR\areferer\x12'\n" +
 	"\x0faccept_language\x18\a \x01(\tR\x0eacceptLanguage\x12\x18\n" +
 	"\acountry\x18\b \x01(\tR\acountry\x12\x12\n" +
@@ -1459,7 +1634,10 @@ const file_redirect_v1_redirect_proto_rawDesc = "" +
 	"\x02os\x18\f \x01(\tR\x02os\x12\x12\n" +
 	"\x04slug\x18\r \x01(\tR\x04slug\x129\n" +
 	"\n" +
-	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x9d\a\n" +
+	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x17\n" +
+	"\aip_hash\x18\x0f \x01(\tR\x06ipHash\x12&\n" +
+	"\x0fuser_agent_hash\x18\x10 \x01(\tR\ruserAgentHash\x12\x15\n" +
+	"\x06is_bot\x18\x11 \x01(\bR\x05isBot\"\x9d\a\n" +
 	"\tLinkStats\x12\x17\n" +
 	"\alink_id\x18\x01 \x01(\tR\x06linkId\x12!\n" +
 	"\ftotal_clicks\x18\x02 \x01(\x03R\vtotalClicks\x12#\n" +
@@ -1547,7 +1725,11 @@ const file_redirect_v1_redirect_proto_rawDesc = "" +
 	"page_token\x18\x06 \x01(\tR\tpageToken\"d\n" +
 	"\x12ListClicksResponse\x12&\n" +
 	"\x04data\x18\x01 \x03(\v2\x12.redirect.v1.ClickR\x04data\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\x85\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"F\n" +
+	"\x15RunMaintenanceRequest\x12-\n" +
+	"\x03job\x18\x01 \x01(\x0e2\x1b.redirect.v1.MaintenanceJobR\x03job\"=\n" +
+	"\x16RunMaintenanceResponse\x12#\n" +
+	"\rrows_affected\x18\x01 \x01(\x03R\frowsAffected*\x85\x01\n" +
 	"\tLinkState\x12\x1a\n" +
 	"\x16LINK_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11LINK_STATE_ACTIVE\x10\x01\x12\x15\n" +
@@ -1560,7 +1742,11 @@ const file_redirect_v1_redirect_proto_rawDesc = "" +
 	"\x13DEVICE_TYPE_DESKTOP\x10\x01\x12\x16\n" +
 	"\x12DEVICE_TYPE_MOBILE\x10\x02\x12\x16\n" +
 	"\x12DEVICE_TYPE_TABLET\x10\x03\x12\x13\n" +
-	"\x0fDEVICE_TYPE_BOT\x10\x042\xb8\x04\n" +
+	"\x0fDEVICE_TYPE_BOT\x10\x04*l\n" +
+	"\x0eMaintenanceJob\x12\x1f\n" +
+	"\x1bMAINTENANCE_JOB_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19MAINTENANCE_JOB_RETENTION\x10\x01\x12\x1a\n" +
+	"\x16MAINTENANCE_JOB_ROLLUP\x10\x022\x93\x05\n" +
 	"\x0fRedirectService\x12M\n" +
 	"\n" +
 	"CreateLink\x12\x1e.redirect.v1.CreateLinkRequest\x1a\x1f.redirect.v1.CreateLinkResponse\x12D\n" +
@@ -1572,7 +1758,8 @@ const file_redirect_v1_redirect_proto_rawDesc = "" +
 	"\tListLinks\x12\x1d.redirect.v1.ListLinksRequest\x1a\x1e.redirect.v1.ListLinksResponse0\x01\x12S\n" +
 	"\fGetLinkStats\x12 .redirect.v1.GetLinkStatsRequest\x1a!.redirect.v1.GetLinkStatsResponse\x12O\n" +
 	"\n" +
-	"ListClicks\x12\x1e.redirect.v1.ListClicksRequest\x1a\x1f.redirect.v1.ListClicksResponse0\x01B\xbc\x01\n" +
+	"ListClicks\x12\x1e.redirect.v1.ListClicksRequest\x1a\x1f.redirect.v1.ListClicksResponse0\x01\x12Y\n" +
+	"\x0eRunMaintenance\x12\".redirect.v1.RunMaintenanceRequest\x1a#.redirect.v1.RunMaintenanceResponseB\xbc\x01\n" +
 	"\x0fcom.redirect.v1B\rRedirectProtoP\x01ZMgithub.com/antinvestor/service-files/apps/redirect/gen/redirect/v1;redirectv1\xa2\x02\x03RXX\xaa\x02\vRedirect.V1\xca\x02\vRedirect\\V1\xe2\x02\x17Redirect\\V1\\GPBMetadata\xea\x02\fRedirect::V1b\x06proto3"
 
 var (
@@ -1587,85 +1774,91 @@ func file_redirect_v1_redirect_proto_rawDescGZIP() []byte {
 	return file_redirect_v1_redirect_proto_rawDescData
 }
 
-var file_redirect_v1_redirect_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_redirect_v1_redirect_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_redirect_v1_redirect_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_redirect_v1_redirect_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_redirect_v1_redirect_proto_goTypes = []any{
-	(LinkState)(0),                // 0: redirect.v1.LinkState
-	(DeviceType)(0),               // 1: redirect.v1.DeviceType
-	(*Link)(nil),                  // 2: redirect.v1.Link
-	(*Click)(nil),                 // 3: redirect.v1.Click
-	(*LinkStats)(nil),             // 4: redirect.v1.LinkStats
-	(*CreateLinkRequest)(nil),     // 5: redirect.v1.CreateLinkRequest
-	(*CreateLinkResponse)(nil),    // 6: redirect.v1.CreateLinkResponse
-	(*GetLinkRequest)(nil),        // 7: redirect.v1.GetLinkRequest
-	(*GetLinkResponse)(nil),       // 8: redirect.v1.GetLinkResponse
-	(*UpdateLinkRequest)(nil),     // 9: redirect.v1.UpdateLinkRequest
-	(*UpdateLinkResponse)(nil),    // 10: redirect.v1.UpdateLinkResponse
-	(*DeleteLinkRequest)(nil),     // 11: redirect.v1.DeleteLinkRequest
-	(*DeleteLinkResponse)(nil),    // 12: redirect.v1.DeleteLinkResponse
-	(*ListLinksRequest)(nil),      // 13: redirect.v1.ListLinksRequest
-	(*ListLinksResponse)(nil),     // 14: redirect.v1.ListLinksResponse
-	(*GetLinkStatsRequest)(nil),   // 15: redirect.v1.GetLinkStatsRequest
-	(*GetLinkStatsResponse)(nil),  // 16: redirect.v1.GetLinkStatsResponse
-	(*ListClicksRequest)(nil),     // 17: redirect.v1.ListClicksRequest
-	(*ListClicksResponse)(nil),    // 18: redirect.v1.ListClicksResponse
-	nil,                           // 19: redirect.v1.LinkStats.ReferrersEntry
-	nil,                           // 20: redirect.v1.LinkStats.CountriesEntry
-	nil,                           // 21: redirect.v1.LinkStats.DevicesEntry
-	nil,                           // 22: redirect.v1.LinkStats.BrowsersEntry
-	nil,                           // 23: redirect.v1.LinkStats.OperatingSystemsEntry
-	nil,                           // 24: redirect.v1.LinkStats.ClicksPerDayEntry
-	(*structpb.Struct)(nil),       // 25: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 26: google.protobuf.Timestamp
+	(LinkState)(0),                 // 0: redirect.v1.LinkState
+	(DeviceType)(0),                // 1: redirect.v1.DeviceType
+	(MaintenanceJob)(0),            // 2: redirect.v1.MaintenanceJob
+	(*Link)(nil),                   // 3: redirect.v1.Link
+	(*Click)(nil),                  // 4: redirect.v1.Click
+	(*LinkStats)(nil),              // 5: redirect.v1.LinkStats
+	(*CreateLinkRequest)(nil),      // 6: redirect.v1.CreateLinkRequest
+	(*CreateLinkResponse)(nil),     // 7: redirect.v1.CreateLinkResponse
+	(*GetLinkRequest)(nil),         // 8: redirect.v1.GetLinkRequest
+	(*GetLinkResponse)(nil),        // 9: redirect.v1.GetLinkResponse
+	(*UpdateLinkRequest)(nil),      // 10: redirect.v1.UpdateLinkRequest
+	(*UpdateLinkResponse)(nil),     // 11: redirect.v1.UpdateLinkResponse
+	(*DeleteLinkRequest)(nil),      // 12: redirect.v1.DeleteLinkRequest
+	(*DeleteLinkResponse)(nil),     // 13: redirect.v1.DeleteLinkResponse
+	(*ListLinksRequest)(nil),       // 14: redirect.v1.ListLinksRequest
+	(*ListLinksResponse)(nil),      // 15: redirect.v1.ListLinksResponse
+	(*GetLinkStatsRequest)(nil),    // 16: redirect.v1.GetLinkStatsRequest
+	(*GetLinkStatsResponse)(nil),   // 17: redirect.v1.GetLinkStatsResponse
+	(*ListClicksRequest)(nil),      // 18: redirect.v1.ListClicksRequest
+	(*ListClicksResponse)(nil),     // 19: redirect.v1.ListClicksResponse
+	(*RunMaintenanceRequest)(nil),  // 20: redirect.v1.RunMaintenanceRequest
+	(*RunMaintenanceResponse)(nil), // 21: redirect.v1.RunMaintenanceResponse
+	nil,                            // 22: redirect.v1.LinkStats.ReferrersEntry
+	nil,                            // 23: redirect.v1.LinkStats.CountriesEntry
+	nil,                            // 24: redirect.v1.LinkStats.DevicesEntry
+	nil,                            // 25: redirect.v1.LinkStats.BrowsersEntry
+	nil,                            // 26: redirect.v1.LinkStats.OperatingSystemsEntry
+	nil,                            // 27: redirect.v1.LinkStats.ClicksPerDayEntry
+	(*structpb.Struct)(nil),        // 28: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),  // 29: google.protobuf.Timestamp
 }
 var file_redirect_v1_redirect_proto_depIdxs = []int32{
-	25, // 0: redirect.v1.Link.tags:type_name -> google.protobuf.Struct
-	26, // 1: redirect.v1.Link.expires_at:type_name -> google.protobuf.Timestamp
+	28, // 0: redirect.v1.Link.tags:type_name -> google.protobuf.Struct
+	29, // 1: redirect.v1.Link.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: redirect.v1.Link.state:type_name -> redirect.v1.LinkState
-	26, // 3: redirect.v1.Link.created_at:type_name -> google.protobuf.Timestamp
-	26, // 4: redirect.v1.Link.modified_at:type_name -> google.protobuf.Timestamp
+	29, // 3: redirect.v1.Link.created_at:type_name -> google.protobuf.Timestamp
+	29, // 4: redirect.v1.Link.modified_at:type_name -> google.protobuf.Timestamp
 	1,  // 5: redirect.v1.Click.device_type:type_name -> redirect.v1.DeviceType
-	26, // 6: redirect.v1.Click.created_at:type_name -> google.protobuf.Timestamp
-	19, // 7: redirect.v1.LinkStats.referrers:type_name -> redirect.v1.LinkStats.ReferrersEntry
-	20, // 8: redirect.v1.LinkStats.countries:type_name -> redirect.v1.LinkStats.CountriesEntry
-	21, // 9: redirect.v1.LinkStats.devices:type_name -> redirect.v1.LinkStats.DevicesEntry
-	22, // 10: redirect.v1.LinkStats.browsers:type_name -> redirect.v1.LinkStats.BrowsersEntry
-	23, // 11: redirect.v1.LinkStats.operating_systems:type_name -> redirect.v1.LinkStats.OperatingSystemsEntry
-	24, // 12: redirect.v1.LinkStats.clicks_per_day:type_name -> redirect.v1.LinkStats.ClicksPerDayEntry
-	2,  // 13: redirect.v1.CreateLinkRequest.data:type_name -> redirect.v1.Link
-	2,  // 14: redirect.v1.CreateLinkResponse.data:type_name -> redirect.v1.Link
-	2,  // 15: redirect.v1.GetLinkResponse.data:type_name -> redirect.v1.Link
-	25, // 16: redirect.v1.UpdateLinkRequest.tags:type_name -> google.protobuf.Struct
-	26, // 17: redirect.v1.UpdateLinkRequest.expires_at:type_name -> google.protobuf.Timestamp
+	29, // 6: redirect.v1.Click.created_at:type_name -> google.protobuf.Timestamp
+	22, // 7: redirect.v1.LinkStats.referrers:type_name -> redirect.v1.LinkStats.ReferrersEntry
+	23, // 8: redirect.v1.LinkStats.countries:type_name -> redirect.v1.LinkStats.CountriesEntry
+	24, // 9: redirect.v1.LinkStats.devices:type_name -> redirect.v1.LinkStats.DevicesEntry
+	25, // 10: redirect.v1.LinkStats.browsers:type_name -> redirect.v1.LinkStats.BrowsersEntry
+	26, // 11: redirect.v1.LinkStats.operating_systems:type_name -> redirect.v1.LinkStats.OperatingSystemsEntry
+	27, // 12: redirect.v1.LinkStats.clicks_per_day:type_name -> redirect.v1.LinkStats.ClicksPerDayEntry
+	3,  // 13: redirect.v1.CreateLinkRequest.data:type_name -> redirect.v1.Link
+	3,  // 14: redirect.v1.CreateLinkResponse.data:type_name -> redirect.v1.Link
+	3,  // 15: redirect.v1.GetLinkResponse.data:type_name -> redirect.v1.Link
+	28, // 16: redirect.v1.UpdateLinkRequest.tags:type_name -> google.protobuf.Struct
+	29, // 17: redirect.v1.UpdateLinkRequest.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 18: redirect.v1.UpdateLinkRequest.state:type_name -> redirect.v1.LinkState
-	2,  // 19: redirect.v1.UpdateLinkResponse.data:type_name -> redirect.v1.Link
+	3,  // 19: redirect.v1.UpdateLinkResponse.data:type_name -> redirect.v1.Link
 	0,  // 20: redirect.v1.ListLinksRequest.state:type_name -> redirect.v1.LinkState
-	2,  // 21: redirect.v1.ListLinksResponse.data:type_name -> redirect.v1.Link
-	26, // 22: redirect.v1.GetLinkStatsRequest.start_time:type_name -> google.protobuf.Timestamp
-	26, // 23: redirect.v1.GetLinkStatsRequest.end_time:type_name -> google.protobuf.Timestamp
-	4,  // 24: redirect.v1.GetLinkStatsResponse.data:type_name -> redirect.v1.LinkStats
-	26, // 25: redirect.v1.ListClicksRequest.start_time:type_name -> google.protobuf.Timestamp
-	26, // 26: redirect.v1.ListClicksRequest.end_time:type_name -> google.protobuf.Timestamp
-	3,  // 27: redirect.v1.ListClicksResponse.data:type_name -> redirect.v1.Click
-	5,  // 28: redirect.v1.RedirectService.CreateLink:input_type -> redirect.v1.CreateLinkRequest
-	7,  // 29: redirect.v1.RedirectService.GetLink:input_type -> redirect.v1.GetLinkRequest
-	9,  // 30: redirect.v1.RedirectService.UpdateLink:input_type -> redirect.v1.UpdateLinkRequest
-	11, // 31: redirect.v1.RedirectService.DeleteLink:input_type -> redirect.v1.DeleteLinkRequest
-	13, // 32: redirect.v1.RedirectService.ListLinks:input_type -> redirect.v1.ListLinksRequest
-	15, // 33: redirect.v1.RedirectService.GetLinkStats:input_type -> redirect.v1.GetLinkStatsRequest
-	17, // 34: redirect.v1.RedirectService.ListClicks:input_type -> redirect.v1.ListClicksRequest
-	6,  // 35: redirect.v1.RedirectService.CreateLink:output_type -> redirect.v1.CreateLinkResponse
-	8,  // 36: redirect.v1.RedirectService.GetLink:output_type -> redirect.v1.GetLinkResponse
-	10, // 37: redirect.v1.RedirectService.UpdateLink:output_type -> redirect.v1.UpdateLinkResponse
-	12, // 38: redirect.v1.RedirectService.DeleteLink:output_type -> redirect.v1.DeleteLinkResponse
-	14, // 39: redirect.v1.RedirectService.ListLinks:output_type -> redirect.v1.ListLinksResponse
-	16, // 40: redirect.v1.RedirectService.GetLinkStats:output_type -> redirect.v1.GetLinkStatsResponse
-	18, // 41: redirect.v1.RedirectService.ListClicks:output_type -> redirect.v1.ListClicksResponse
-	35, // [35:42] is the sub-list for method output_type
-	28, // [28:35] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	3,  // 21: redirect.v1.ListLinksResponse.data:type_name -> redirect.v1.Link
+	29, // 22: redirect.v1.GetLinkStatsRequest.start_time:type_name -> google.protobuf.Timestamp
+	29, // 23: redirect.v1.GetLinkStatsRequest.end_time:type_name -> google.protobuf.Timestamp
+	5,  // 24: redirect.v1.GetLinkStatsResponse.data:type_name -> redirect.v1.LinkStats
+	29, // 25: redirect.v1.ListClicksRequest.start_time:type_name -> google.protobuf.Timestamp
+	29, // 26: redirect.v1.ListClicksRequest.end_time:type_name -> google.protobuf.Timestamp
+	4,  // 27: redirect.v1.ListClicksResponse.data:type_name -> redirect.v1.Click
+	2,  // 28: redirect.v1.RunMaintenanceRequest.job:type_name -> redirect.v1.MaintenanceJob
+	6,  // 29: redirect.v1.RedirectService.CreateLink:input_type -> redirect.v1.CreateLinkRequest
+	8,  // 30: redirect.v1.RedirectService.GetLink:input_type -> redirect.v1.GetLinkRequest
+	10, // 31: redirect.v1.RedirectService.UpdateLink:input_type -> redirect.v1.UpdateLinkRequest
+	12, // 32: redirect.v1.RedirectService.DeleteLink:input_type -> redirect.v1.DeleteLinkRequest
+	14, // 33: redirect.v1.RedirectService.ListLinks:input_type -> redirect.v1.ListLinksRequest
+	16, // 34: redirect.v1.RedirectService.GetLinkStats:input_type -> redirect.v1.GetLinkStatsRequest
+	18, // 35: redirect.v1.RedirectService.ListClicks:input_type -> redirect.v1.ListClicksRequest
+	20, // 36: redirect.v1.RedirectService.RunMaintenance:input_type -> redirect.v1.RunMaintenanceRequest
+	7,  // 37: redirect.v1.RedirectService.CreateLink:output_type -> redirect.v1.CreateLinkResponse
+	9,  // 38: redirect.v1.RedirectService.GetLink:output_type -> redirect.v1.GetLinkResponse
+	11, // 39: redirect.v1.RedirectService.UpdateLink:output_type -> redirect.v1.UpdateLinkResponse
+	13, // 40: redirect.v1.RedirectService.DeleteLink:output_type -> redirect.v1.DeleteLinkResponse
+	15, // 41: redirect.v1.RedirectService.ListLinks:output_type -> redirect.v1.ListLinksResponse
+	17, // 42: redirect.v1.RedirectService.GetLinkStats:output_type -> redirect.v1.GetLinkStatsResponse
+	19, // 43: redirect.v1.RedirectService.ListClicks:output_type -> redirect.v1.ListClicksResponse
+	21, // 44: redirect.v1.RedirectService.RunMaintenance:output_type -> redirect.v1.RunMaintenanceResponse
+	37, // [37:45] is the sub-list for method output_type
+	29, // [29:37] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_redirect_v1_redirect_proto_init() }
@@ -1678,8 +1871,8 @@ func file_redirect_v1_redirect_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_redirect_v1_redirect_proto_rawDesc), len(file_redirect_v1_redirect_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   23,
+			NumEnums:      3,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

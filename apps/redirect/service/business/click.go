@@ -3,52 +3,67 @@ package business
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
+	"github.com/antinvestor/service-files/apps/redirect/service/capture"
 	"github.com/antinvestor/service-files/apps/redirect/service/models"
 	"github.com/antinvestor/service-files/apps/redirect/service/repository"
 	"github.com/pitabwire/util"
 )
 
-const uniqueClickWindow = 24 * time.Hour
-
 type clickBusiness struct {
 	clickRepo repository.ClickRepository
 	linkRepo  repository.LinkRepository
+	opts      ClickOptions
 }
 
-func (cb *clickBusiness) RecordClick(ctx context.Context, click *models.Click) error {
-	log := util.Log(ctx)
-
-	click.GenID(ctx)
-	ParseUserAgent(click)
-
-	// Check uniqueness BEFORE inserting the click so the count query
-	// does not include the click we are about to insert.
-	isUnique := true
-	if click.IPAddress != "" {
-		exists, err := cb.clickRepo.ExistsRecentByIP(ctx, click.LinkID, click.IPAddress, uniqueClickWindow)
-		if err != nil {
-			log.Warn("uniqueness check failed, assuming unique", "error", err, "link_id", click.LinkID)
-		} else if exists {
-			isUnique = false
-		}
+func (cb *clickBusiness) RecordCaptured(ctx context.Context, msg *capture.Click) error {
+	if msg == nil || msg.IdempotencyKey == "" || msg.LinkID == "" {
+		return fmt.Errorf("record click: idempotency key and link id are required")
 	}
-
-	if err := cb.clickRepo.Create(ctx, click); err != nil {
-		return fmt.Errorf("record click for link %s: %w", click.LinkID, err)
+	click := &models.Click{
+		LinkID:         msg.LinkID,
+		AffiliateID:    msg.AffiliateID,
+		Slug:           msg.Slug,
+		IdempotencyKey: msg.IdempotencyKey,
+		IPHash:         msg.IPHash,
+		UserAgentHash:  msg.UserAgentHash,
+		Referer:        msg.Referer,
+		AcceptLanguage: msg.AcceptLanguage,
+		Country:        msg.Country,
+		DeviceType:     models.DeviceType(msg.DeviceType),
+		Browser:        msg.Browser,
+		OS:             msg.OS,
+		IsBot:          msg.IsBot,
 	}
-
-	var uniqueDelta int64
-	if isUnique {
-		uniqueDelta = 1
+	click.CreatedAt = msg.OccurredAt
+	if err := cb.clickRepo.Record(ctx, click); err != nil {
+		return fmt.Errorf("record click for link %s: %w", msg.LinkID, err)
 	}
-	if err := cb.linkRepo.IncrementClickCount(ctx, click.LinkID, 1, uniqueDelta); err != nil {
-		log.Warn("failed to increment click count", "error", err, "link_id", click.LinkID)
-	}
-
 	return nil
+}
+
+func (cb *clickBusiness) RunRetention(ctx context.Context) (int64, error) {
+	now := time.Now().UTC()
+	clicks, err := cb.clickRepo.PurgeOlderThan(ctx, now.Add(-cb.opts.Retention), 0)
+	if err != nil {
+		return clicks, fmt.Errorf("purge clicks: %w", err)
+	}
+	backup, err := cb.clickRepo.PurgePIIBackup(ctx, now.Add(-cb.opts.BackupRetention), 0)
+	if err != nil {
+		return clicks + backup, fmt.Errorf("purge pii backup: %w", err)
+	}
+	util.Log(ctx).Info("click retention pass", "clicks_deleted", clicks, "backup_deleted", backup)
+	return clicks + backup, nil
+}
+
+func (cb *clickBusiness) RunRollup(ctx context.Context) (int, error) {
+	changed, err := cb.linkRepo.ReconcileClickCounts(ctx)
+	if err != nil {
+		return changed, fmt.Errorf("reconcile click counts: %w", err)
+	}
+	util.Log(ctx).Info("click rollup pass", "links_updated", changed)
+	return changed, nil
 }
 
 func (cb *clickBusiness) GetStats(ctx context.Context, linkID string, startTime time.Time, endTime time.Time) (*LinkStats, error) {
@@ -116,62 +131,4 @@ func (cb *clickBusiness) ListClicks(ctx context.Context, linkID string, affiliat
 		return nil, fmt.Errorf("list clicks for link %s: %w", linkID, err)
 	}
 	return clicks, nil
-}
-
-// ParseUserAgent does lightweight user-agent classification.
-func ParseUserAgent(click *models.Click) {
-	ua := strings.ToLower(click.UserAgent)
-	if ua == "" {
-		return
-	}
-	click.DeviceType = detectDevice(ua)
-	click.Browser = detectBrowser(ua)
-	click.OS = detectOS(ua)
-}
-
-func detectDevice(ua string) models.DeviceType {
-	switch {
-	case strings.Contains(ua, "bot") || strings.Contains(ua, "crawler") || strings.Contains(ua, "spider"):
-		return models.DeviceTypeBot
-	case strings.Contains(ua, "tablet") || strings.Contains(ua, "ipad"):
-		return models.DeviceTypeTablet
-	case strings.Contains(ua, "mobile") || strings.Contains(ua, "android"):
-		return models.DeviceTypeMobile
-	default:
-		return models.DeviceTypeDesktop
-	}
-}
-
-func detectBrowser(ua string) string {
-	switch {
-	case strings.Contains(ua, "edg"):
-		return "Edge"
-	case strings.Contains(ua, "opr") || strings.Contains(ua, "opera"):
-		return "Opera"
-	case strings.Contains(ua, "chrome") || strings.Contains(ua, "crios"):
-		return "Chrome"
-	case strings.Contains(ua, "firefox") || strings.Contains(ua, "fxios"):
-		return "Firefox"
-	case strings.Contains(ua, "safari") && !strings.Contains(ua, "chrome"):
-		return "Safari"
-	default:
-		return "Other"
-	}
-}
-
-func detectOS(ua string) string {
-	switch {
-	case strings.Contains(ua, "windows"):
-		return "Windows"
-	case strings.Contains(ua, "mac os") || strings.Contains(ua, "macos"):
-		return "macOS"
-	case strings.Contains(ua, "android"):
-		return "Android"
-	case strings.Contains(ua, "iphone") || strings.Contains(ua, "ipad") || strings.Contains(ua, "ios"):
-		return "iOS"
-	case strings.Contains(ua, "linux"):
-		return "Linux"
-	default:
-		return "Other"
-	}
 }

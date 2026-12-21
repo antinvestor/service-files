@@ -1,0 +1,88 @@
+{
+  "version": "1.2",
+  "name": "redirect_click_retention",
+  "description": "Daily: RunMaintenance(RETENTION) deletes hashed clicks past 180 days and the pre-hash PII backup past 30 days.",
+  "input": {
+    "schedule_name": "redirect_click_retention"
+  },
+  "config": {
+    "process_commands": [
+      "redirect.v1.RedirectService/RunMaintenance"
+    ],
+    "terminal_states": [
+      "stalled"
+    ],
+    "owner": "platform"
+  },
+  "schedules": [
+    {
+      "name": "redirect_click_retention",
+      "cron_expr": "20 3 * * *",
+      "timezone": "UTC",
+      "input_payload": {}
+    }
+  ],
+  "steps": [
+    {
+      "id": "run",
+      "type": "call",
+      "name": "RUN — one retention pass",
+      "call": {
+        "action": "connect.call",
+        "input": {
+          "service": "redirect.v1.RedirectService",
+          "rpc": "RunMaintenance",
+          "request": {
+            "job": "MAINTENANCE_JOB_RETENTION"
+          },
+          "endpoint": "${SERVICE_ENDPOINT}"
+        },
+        "output_var": "batch"
+      },
+      "retry": {
+        "max_attempts": 3,
+        "initial_interval": "30s",
+        "backoff_coefficient": 2.0,
+        "max_interval": "5m"
+      },
+      "on_success": [
+        {
+          "condition": "true",
+          "target": "end"
+        }
+      ],
+      "on_failure": "stalled"
+    },
+    {
+      "id": "stalled",
+      "type": "call",
+      "name": "STALLED — the next schedule tries again",
+      "call": {
+        "action": "log.entry",
+        "input": {
+          "level": "error",
+          "message": "redirect_click_retention stalled after retries",
+          "data": {
+            "instance_id": "{{ metadata.instance_id }}"
+          }
+        }
+      },
+      "on_success": "end"
+    },
+    {
+      "id": "end",
+      "type": "call",
+      "name": "END",
+      "call": {
+        "action": "log.entry",
+        "input": {
+          "level": "info",
+          "message": "redirect_click_retention done",
+          "data": {
+            "instance_id": "{{ metadata.instance_id }}"
+          }
+        }
+      }
+    }
+  ]
+}
