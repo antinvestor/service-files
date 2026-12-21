@@ -299,9 +299,6 @@ func (repo *clickRepository) ReplayUnique(ctx context.Context, linkID string) (i
 		return 0, fmt.Errorf("replay unique clicks: %w", err)
 	}
 	var unique int64
-	type seen struct {
-		at time.Time
-	}
 	last := map[string]time.Time{}
 	for _, row := range rows {
 		if row.IsBot || row.IPHash == "" {
