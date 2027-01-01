@@ -271,6 +271,31 @@ func (s *AuthzMiddlewareTestSuite) TestListUserShares() {
 	}
 }
 
+// Members upload their own files, so the partition-level functional check
+// must let them call DeleteContent; the handler then enforces per-file
+// ownership via CanDeleteFile.
+func (s *AuthzMiddlewareTestSuite) TestMembersMayCallContentDelete() {
+	ctx := s.T().Context()
+	user := "plain-user-delete"
+	path := tenantA + "/" + partitionA
+	object := security.ObjectRef{Namespace: NamespaceServiceFile, ID: path}
+	subject := security.SubjectRef{Namespace: NamespaceProfile, ID: user}
+
+	require.NoError(s.T(), s.authorizer.WriteTuple(ctx, security.RelationTuple{
+		Object:   object,
+		Relation: "member",
+		Subject:  subject,
+	}))
+
+	result, err := s.authorizer.Check(ctx, security.CheckRequest{
+		Object:     object,
+		Permission: PermissionContentDelete,
+		Subject:    subject,
+	})
+	require.NoError(s.T(), err)
+	require.True(s.T(), result.Allowed)
+}
+
 func (s *AuthzMiddlewareTestSuite) TestPermissionHelpersAndListings() {
 	ctx := s.T().Context()
 
